@@ -15,11 +15,14 @@ package key
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"strconv"
 
 	ackcompare "github.com/aws-controllers-k8s/runtime/pkg/compare"
 	ackrtlog "github.com/aws-controllers-k8s/runtime/pkg/runtime/log"
 	svcsdk "github.com/aws/aws-sdk-go-v2/service/kms"
+	smithy "github.com/aws/smithy-go"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	svcapitypes "github.com/aws-controllers-k8s/kms-controller/apis/v1alpha1"
@@ -166,4 +169,42 @@ func (rm *resourceManager) disableKeyRotation(ctx context.Context, keyId *string
 		return err
 	}
 	return nil
+}
+
+// getPublicKey retrieves the public key for asymmetric KMS keys.
+// Returns nil for symmetric keys or keys that don't support GetPublicKey.
+func (rm *resourceManager) getPublicKey(ctx context.Context, r *resource) (*string, error) {
+	rlog := ackrtlog.FromContext(ctx)
+	exit := rlog.Trace("rm.getPublicKey")
+	defer func() { exit(nil) }()
+
+	if r.ko.Status.KeyID == nil {
+		return nil, nil
+	}
+
+	input := &svcsdk.GetPublicKeyInput{
+		KeyId: r.ko.Status.KeyID,
+	}
+	resp, err := rm.sdkapi.GetPublicKey(ctx, input)
+	rm.metrics.RecordAPICall("GET", "GetPublicKey", err)
+	if err != nil {
+		// Symmetric keys and some key types don't support GetPublicKey
+		// Return nil gracefully instead of error
+		var apiErr smithy.APIError
+		if errors.As(err, &apiErr) {
+			if apiErr.ErrorCode() == "UnsupportedOperationException" ||
+				apiErr.ErrorCode() == "DisabledException" {
+				return nil, nil
+			}
+		}
+		return nil, err
+	}
+
+	if resp.PublicKey == nil {
+		return nil, nil
+	}
+
+	// Return base64-encoded DER format
+	encoded := base64.StdEncoding.EncodeToString(resp.PublicKey)
+	return &encoded, nil
 }

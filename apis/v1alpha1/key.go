@@ -345,6 +345,11 @@ type KeyStatus struct {
 	// is KEY_MATERIAL_EXPIRES, otherwise this value is omitted.
 	// +kubebuilder:validation:Optional
 	ValidTo *metav1.Time `json:"validTo,omitempty"`
+	// The public key material for asymmetric KMS keys, base64-encoded DER format.
+	// This field is only populated for asymmetric keys (e.g., ECC_SECG_P256K1, RSA_2048).
+	// For symmetric keys, this field is nil.
+	// +kubebuilder:validation:Optional
+	PublicKey *string `json:"publicKey,omitempty"`
 }
 
 // Key is the Schema for the Keys API

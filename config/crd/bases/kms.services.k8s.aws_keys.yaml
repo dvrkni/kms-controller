@@ -489,6 +489,12 @@ spec:
                   to PendingDeletion and the deletion date appears in the DeletionDate field.
                 format: int64
                 type: integer
+              publicKey:
+                description: |-
+                  The public key material for asymmetric KMS keys, base64-encoded DER format.
+                  This field is only populated for asymmetric keys (e.g., ECC_SECG_P256K1, RSA_2048).
+                  For symmetric keys, this field is nil.
+                type: string
               signingAlgorithms:
                 description: |-
                   The signing algorithms that the KMS key supports. You cannot use the KMS

@@ -14,3 +14,8 @@
 	}
 	enabled := keyRotationStatus.KeyRotationEnabled
 	ko.Spec.EnableKeyRotation = &enabled
+    publicKey, err := rm.getPublicKey(ctx, &resource{ko})
+    if err != nil {
+        return &resource{ko}, err
+    }
+    ko.Status.PublicKey = publicKey
